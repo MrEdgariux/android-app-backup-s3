@@ -1,0 +1,52 @@
+package lt.mredgariux.mediatos3.backup
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import lt.mredgariux.mediatos3.data.db.*
+import lt.mredgariux.mediatos3.domain.model.BackupStatus
+import lt.mredgariux.mediatos3.domain.repository.MediaRepository
+
+@Singleton
+class BackupScanner @Inject constructor(
+    private val mediaRepository: MediaRepository,
+    private val dao: BackupItemDao
+) {
+    suspend fun scan(): Int {
+        val discovered = mediaRepository.discoverMedia(includePhotos = true, includeVideos = true)
+        val now = System.currentTimeMillis()
+        discovered.forEach { media ->
+            val key = media.mediaStoreKey()
+            val existing = dao.findByMediaStoreKey(key)
+            if (existing == null) {
+                dao.insert(media.toEntity(now))
+            } else {
+                val changed = existing.sizeBytes != media.sizeBytes || existing.dateModifiedEpochSec != media.dateModifiedEpochSec
+                val restoredStatus = when {
+                    changed -> BackupStatus.PENDING
+                    existing.status == BackupStatus.MISSING_LOCAL && existing.remoteKey != null -> BackupStatus.UPLOADED
+                    existing.status == BackupStatus.MISSING_LOCAL -> BackupStatus.PENDING
+                    else -> existing.status
+                }
+                dao.update(existing.copy(
+                    mediaStoreId = media.mediaStoreId, mediaUri = media.contentUri, filename = media.filename,
+                    mimeType = media.mimeType, mediaType = media.mediaType, sizeBytes = media.sizeBytes,
+                    dateAddedEpochSec = media.dateAddedEpochSec, dateModifiedEpochSec = media.dateModifiedEpochSec,
+                    dateTakenEpochMs = media.dateTakenEpochMs, relativePath = media.relativePath,
+                    remoteKey = if (changed) null else existing.remoteKey,
+                    status = restoredStatus,
+                    uploadedAtEpochMs = if (changed) null else existing.uploadedAtEpochMs,
+                    retryCount = if (changed) 0 else existing.retryCount,
+                    lastErrorCode = if (changed) null else existing.lastErrorCode,
+                    lastErrorMessage = if (changed) null else existing.lastErrorMessage,
+                    lastErrorRetryable = if (changed) false else existing.lastErrorRetryable,
+                    checksumSha256 = if (changed) null else existing.checksumSha256,
+                    remoteEtag = if (changed) null else existing.remoteEtag,
+                    updatedAtEpochMs = now
+                ))
+            }
+        }
+        val keys = discovered.map { it.mediaStoreKey() }
+        if (keys.isEmpty()) dao.markAllMissing(now) else dao.markMissingExcept(keys, now)
+        return discovered.size
+    }
+}

@@ -1,0 +1,66 @@
+package lt.mredgariux.mediatos3.backup
+
+import javax.inject.Inject
+import javax.inject.Singleton
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import lt.mredgariux.mediatos3.data.db.BackupItemDao
+import lt.mredgariux.mediatos3.data.db.toMediaItem
+import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
+
+data class BackupProgress(
+    val running: Boolean = false,
+    val status: String = "Idle",
+    val currentItem: String? = null,
+    val completed: Int = 0,
+    val total: Int = 0
+)
+
+data class BackupRunResult(val scanned: Int, val attempted: Int, val succeeded: Int, val failed: Int)
+
+@Singleton
+class BackupCoordinator @Inject constructor(
+    private val scanner: BackupScanner,
+    private val dao: BackupItemDao,
+    private val uploader: MediaUploader,
+    private val settingsRepository: SettingsRepository
+) {
+    private val mutex = Mutex()
+    private val mutableProgress = MutableStateFlow(BackupProgress())
+    val progress: StateFlow<BackupProgress> = mutableProgress.asStateFlow()
+
+    suspend fun runManual(): BackupRunResult = mutex.withLock {
+        mutableProgress.value = BackupProgress(true, "Scanning media")
+        dao.resetInterruptedUploads(System.currentTimeMillis())
+        val settings = settingsRepository.current()
+        val scanned = scanner.scan()
+        val queue = dao.queuedForUpload(settings.backupPhotos, settings.backupVideos)
+        var succeeded = 0
+        var failed = 0
+        queue.forEachIndexed { index, queued ->
+            val media = queued.toMediaItem()
+            if (media == null || dao.claimForUpload(queued.id, System.currentTimeMillis()) == 0) return@forEachIndexed
+            mutableProgress.value = BackupProgress(true, "Uploading", queued.filename, index, queue.size)
+            try {
+                val result = uploader.upload(media)
+                dao.markUploaded(queued.id, result.remoteKey, System.currentTimeMillis(), result.upload.eTag, result.upload.checksum)
+                succeeded++
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Throwable) {
+                val failure = RetryClassifier.classify(error)
+                dao.markFailed(queued.id, failure.code, failure.safeMessage, failure.retryable, System.currentTimeMillis())
+                failed++
+            }
+            mutableProgress.value = BackupProgress(true, "Uploading", queued.filename, index + 1, queue.size)
+        }
+        if (succeeded > 0) settingsRepository.updateLastMediaBackup(System.currentTimeMillis())
+        val result = BackupRunResult(scanned, queue.size, succeeded, failed)
+        mutableProgress.value = BackupProgress(false, if (failed == 0) "Backup complete" else "Completed with $failed failure(s)", completed = queue.size, total = queue.size)
+        result
+    }
+}

@@ -49,28 +49,28 @@ Tasks are dependency-ordered. After each phase, build and run relevant tests bef
 
 ## Phase 5 — Room working index and scanner
 
-- [ ] T050 Define `BackupStatus` and Room converters if needed.
-- [ ] T051 Create `BackupItemEntity.kt` based on `data-model.md`.
-- [ ] T052 Create `BackupItemDao.kt` with queue/status/reconciliation queries.
-- [ ] T053 Create `AppDatabase.kt` with explicit schema version.
-- [ ] T054 Add first non-destructive migration structure/documentation.
-- [ ] T055 Implement domain backup item model and mapping.
-- [ ] T056 Implement `BackupScanner.kt` to merge MediaStore state into Room without duplicates.
-- [ ] T057 Mark disappeared local entries `MISSING_LOCAL` without remote deletion.
-- [ ] T058 Add DAO tests and scanner duplicate/re-scan tests.
-- [ ] T059 Build and run DB tests before Phase 6.
+- [x] T050 Define `BackupStatus` and Room converters if needed.
+- [x] T051 Create `BackupItemEntity.kt` based on `data-model.md`.
+- [x] T052 Create `BackupItemDao.kt` with queue/status/reconciliation queries.
+- [x] T053 Create `AppDatabase.kt` with explicit schema version.
+- [x] T054 Add first non-destructive migration structure/documentation.
+- [x] T055 Implement domain backup item model and mapping.
+- [x] T056 Implement `BackupScanner.kt` to merge MediaStore state into Room without duplicates.
+- [x] T057 Mark disappeared local entries `MISSING_LOCAL` without remote deletion.
+- [x] T058 Add DAO tests and scanner duplicate/re-scan tests.
+- [x] T059 Build and run DB tests before Phase 6.
 
 ## Phase 6 — Manual batch backup
 
-- [ ] T060 Implement `BackupCoordinator.kt` to scan, select pending items, upload, and update states.
-- [ ] T061 Implement safe transitions PENDING → UPLOADING → UPLOADED/FAILED.
-- [ ] T062 Store remote key, upload timestamp, ETag/checksum metadata when available.
-- [ ] T063 Implement retry classification helper with unit tests.
-- [ ] T064 Ensure one failed item does not abort remaining batch.
-- [ ] T065 Add Home `Backup now` action using coordinator temporarily or worker if already available.
-- [ ] T066 Expose uploaded/pending/failed counts and current item/progress to UI.
-- [ ] T067 Run backup twice and verify unchanged UPLOADED items are not uploaded again.
-- [ ] T068 Build and test before Phase 7.
+- [x] T060 Implement `BackupCoordinator.kt` to scan, select pending items, upload, and update states.
+- [x] T061 Implement safe transitions PENDING → UPLOADING → UPLOADED/FAILED.
+- [x] T062 Store remote key, upload timestamp, ETag/checksum metadata when available.
+- [x] T063 Implement retry classification helper with unit tests.
+- [x] T064 Ensure one failed item does not abort remaining batch.
+- [x] T065 Add Home `Backup now` action using coordinator temporarily or worker if already available.
+- [x] T066 Expose uploaded/pending/failed counts and current item/progress to UI.
+- [x] T067 Run backup twice and verify unchanged UPLOADED items are not uploaded again.
+- [x] T068 Build and test before Phase 7.
 
 ## Phase 7 — Portable index export and remote snapshots
 

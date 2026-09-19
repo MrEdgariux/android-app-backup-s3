@@ -4,43 +4,51 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.launch
-import lt.mredgariux.mediatos3.backup.S3Uploader
-import lt.mredgariux.mediatos3.domain.model.MediaType
-import lt.mredgariux.mediatos3.domain.repository.MediaRepository
+import lt.mredgariux.mediatos3.backup.BackupCoordinator
+import lt.mredgariux.mediatos3.backup.BackupScanner
+import lt.mredgariux.mediatos3.data.db.BackupItemDao
+import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
 
 data class HomeUiState(
-    val photos: Int = 0, val videos: Int = 0, val busy: Boolean = false, val message: String? = null
+    val photos: Int = 0, val videos: Int = 0, val uploaded: Int = 0, val pending: Int = 0,
+    val failed: Int = 0, val missingLocal: Int = 0, val busy: Boolean = false,
+    val status: String = "Idle", val currentItem: String? = null, val completed: Int = 0,
+    val total: Int = 0, val canBackup: Boolean = false, val message: String? = null, val lastBackupEpochMs: Long? = null
 )
 
 @HiltViewModel
 class HomeViewModel @Inject constructor(
-    private val mediaRepository: MediaRepository,
-    private val uploader: S3Uploader
+    dao: BackupItemDao,
+    private val scanner: BackupScanner,
+    private val coordinator: BackupCoordinator,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
-    private val mutableState = MutableStateFlow(HomeUiState())
-    val state: StateFlow<HomeUiState> = mutableState.asStateFlow()
+    private val scanning = MutableStateFlow(false)
+    private val message = MutableStateFlow<String?>(null)
+    val state: StateFlow<HomeUiState> = combine(dao.observeOverview(), coordinator.progress, settingsRepository.settings, scanning, message) { overview, progress, settings, isScanning, text ->
+        HomeUiState(
+            photos = overview.photos.toInt(), videos = overview.videos.toInt(), uploaded = overview.uploaded.toInt(),
+            pending = overview.pending.toInt(), failed = overview.failed.toInt(), missingLocal = overview.missingLocal.toInt(),
+            busy = progress.running || isScanning, status = if (isScanning) "Scanning media" else progress.status,
+            currentItem = progress.currentItem, completed = progress.completed, total = progress.total, canBackup = overview.actionable > 0,
+            message = text, lastBackupEpochMs = settings.lastMediaBackupEpochMs
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), HomeUiState())
 
     fun scan() = viewModelScope.launch {
-        mutableState.value = mutableState.value.copy(busy = true, message = null)
-        runCatching { mediaRepository.discoverMedia() }
-            .onSuccess { items -> mutableState.value = HomeUiState(items.count { it.mediaType == MediaType.PHOTO }, items.count { it.mediaType == MediaType.VIDEO }, false, "Media scan complete") }
-            .onFailure { mutableState.value = mutableState.value.copy(busy = false, message = it.message ?: "Unable to scan media. Check media permission.") }
+        scanning.value = true; message.value = null
+        runCatching { scanner.scan() }
+            .onSuccess { count -> message.value = "Media scan complete: $count item(s)" }
+            .onFailure { message.value = it.message ?: "Unable to scan media. Check media permission." }
+        scanning.value = false
     }
 
-    fun uploadOne(type: MediaType) = viewModelScope.launch {
-        mutableState.value = mutableState.value.copy(busy = true, message = "Preparing ${type.name.lowercase()}…")
-        runCatching {
-            val item = mediaRepository.discoverMedia(type == MediaType.PHOTO, type == MediaType.VIDEO).lastOrNull()
-                ?: error("No ${type.name.lowercase()} is available")
-            uploader.upload(item)
-        }.onSuccess { result ->
-            mutableState.value = mutableState.value.copy(busy = false, message = "Uploaded: ${result.remoteKey}")
-        }.onFailure { error ->
-            mutableState.value = mutableState.value.copy(busy = false, message = error.message ?: "Upload failed")
-        }
+    fun backupNow() = viewModelScope.launch {
+        message.value = null
+        runCatching { coordinator.runManual() }
+            .onSuccess { result -> message.value = "${result.succeeded} uploaded, ${result.failed} failed" }
+            .onFailure { error -> message.value = error.message ?: "Backup could not start" }
     }
 }

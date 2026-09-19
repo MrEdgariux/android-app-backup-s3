@@ -11,6 +11,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import java.text.DateFormat
+import java.util.Date
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
@@ -23,12 +25,17 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard("Photos", state.photos, Modifier.weight(1f)); StatCard("Videos", state.videos, Modifier.weight(1f))
         }
-        Text(if (state.busy) "Working…" else "Ready", style = MaterialTheme.typography.titleMedium)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            StatCard("Uploaded", state.uploaded, Modifier.weight(1f)); StatCard("Pending", state.pending, Modifier.weight(1f)); StatCard("Failed", state.failed, Modifier.weight(1f))
+        }
+        Text(state.status, style = MaterialTheme.typography.titleMedium)
+        state.currentItem?.let { Text(it, maxLines = 1) }
+        if (state.total > 0) LinearProgressIndicator(progress = { state.completed.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        Text("Last successful backup: ${state.lastBackupEpochMs?.let { DateFormat.getDateTimeInstance().format(Date(it)) } ?: "Never"}")
+        Button(onClick = viewModel::backupNow, enabled = !state.busy && state.canBackup, modifier = Modifier.fillMaxWidth()) { Text("Backup now") }
         OutlinedButton(onClick = { launcher.launch(permissions) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Grant media access / rescan") }
-        Button(onClick = { viewModel.uploadOne(lt.mredgariux.mediatos3.domain.model.MediaType.PHOTO) }, enabled = !state.busy && state.photos > 0, modifier = Modifier.fillMaxWidth()) { Text("Upload one photo") }
-        Button(onClick = { viewModel.uploadOne(lt.mredgariux.mediatos3.domain.model.MediaType.VIDEO) }, enabled = !state.busy && state.videos > 0, modifier = Modifier.fillMaxWidth()) { Text("Upload one video") }
-        Text("Phase 4 uploads one selected media item at a time. Repeating an upload uses the same deterministic object key.", style = MaterialTheme.typography.bodyMedium)
+        if (state.missingLocal > 0) Text("${state.missingLocal} backed-up item(s) are no longer on this device. Remote copies were not deleted.", style = MaterialTheme.typography.bodySmall)
     }
 }
 

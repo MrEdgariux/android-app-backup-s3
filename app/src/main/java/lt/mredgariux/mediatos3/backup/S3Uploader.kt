@@ -16,13 +16,17 @@ import lt.mredgariux.mediatos3.security.CredentialStore
 
 data class MediaUploadResult(val remoteKey: String, val upload: UploadResult)
 
+interface MediaUploader {
+    suspend fun upload(item: MediaItem): MediaUploadResult
+}
+
 class S3Uploader @Inject constructor(
     private val contentResolver: ContentResolver,
     private val storageClient: ObjectStorageClient,
     private val settingsRepository: SettingsRepository,
     private val credentialStore: CredentialStore
-) {
-    suspend fun upload(item: MediaItem): MediaUploadResult = withContext(Dispatchers.IO) {
+) : MediaUploader {
+    override suspend fun upload(item: MediaItem): MediaUploadResult = withContext(Dispatchers.IO) {
         val settings = settingsRepository.current()
         val credentials = credentialStore.load()
         val uri = Uri.parse(item.contentUri)
