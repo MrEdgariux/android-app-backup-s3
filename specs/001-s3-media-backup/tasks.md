@@ -97,7 +97,7 @@ Tasks are dependency-ordered. After each phase, build and run relevant tests bef
 - [x] T095 Implement post-restore MediaStore reconciliation without trusting old content URIs.
 - [x] T096 Ensure recovered UPLOADED records are not blindly queued for upload.
 - [x] T097 Add tests for corrupted latest snapshot fallback.
-- [ ] T098 Simulate fresh install/app-data clear and validate restore against real test bucket.
+- [x] T098 Simulate fresh install/app-data clear and validate restore against real test bucket.
 - [x] T099 Build and test before Phase 9.
 
 ## Phase 9 — WorkManager automation
