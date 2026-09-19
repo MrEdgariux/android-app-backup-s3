@@ -22,6 +22,6 @@ class StorageException(val category: StorageErrorCategory, message: String, caus
 data class StorageTestResult(val success: Boolean, val message: String)
 data class UploadResult(val eTag: String?, val checksum: String? = null)
 data class DownloadResult(val bytes: ByteArray, val metadata: Map<String, String>)
-data class ObjectHead(val key: String, val size: Long, val eTag: String?, val metadata: Map<String, String>)
+data class ObjectHead(val key: String, val size: Long, val contentType: String?, val eTag: String?, val metadata: Map<String, String>)
 data class RemoteObject(val key: String, val size: Long, val lastModified: String?, val eTag: String?)
 data class ObjectPage(val objects: List<RemoteObject>, val nextContinuationToken: String?)

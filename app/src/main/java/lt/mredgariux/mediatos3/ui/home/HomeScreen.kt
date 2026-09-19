@@ -23,10 +23,12 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             StatCard("Photos", state.photos, Modifier.weight(1f)); StatCard("Videos", state.videos, Modifier.weight(1f))
         }
-        Text(if (state.scanning) "Scanning MediaStore…" else "Ready", style = MaterialTheme.typography.titleMedium)
+        Text(if (state.busy) "Working…" else "Ready", style = MaterialTheme.typography.titleMedium)
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
-        OutlinedButton(onClick = { launcher.launch(permissions) }, modifier = Modifier.fillMaxWidth()) { Text("Grant media access / rescan") }
-        Text("Configure your S3-compatible bucket in Settings. Upload is introduced in the next implementation phase.", style = MaterialTheme.typography.bodyMedium)
+        OutlinedButton(onClick = { launcher.launch(permissions) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Grant media access / rescan") }
+        Button(onClick = { viewModel.uploadOne(lt.mredgariux.mediatos3.domain.model.MediaType.PHOTO) }, enabled = !state.busy && state.photos > 0, modifier = Modifier.fillMaxWidth()) { Text("Upload one photo") }
+        Button(onClick = { viewModel.uploadOne(lt.mredgariux.mediatos3.domain.model.MediaType.VIDEO) }, enabled = !state.busy && state.videos > 0, modifier = Modifier.fillMaxWidth()) { Text("Upload one video") }
+        Text("Phase 4 uploads one selected media item at a time. Repeating an upload uses the same deterministic object key.", style = MaterialTheme.typography.bodyMedium)
     }
 }
 

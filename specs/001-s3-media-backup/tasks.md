@@ -20,7 +20,7 @@ Tasks are dependency-ordered. After each phase, build and run relevant tests bef
 - [x] T014 Implement `MediaStoreRepositoryImpl.kt` with photo/video queries and required metadata.
 - [x] T015 Add Home ViewModel counters for discovered photos/videos.
 - [x] T016 Add tests for media mapping utilities where possible.
-- [ ] T017 Build and verify media counts on a real/emulated device before Phase 3.
+- [x] T017 Build and verify media counts on a real/emulated device before Phase 3.
 
 ## Phase 3 — Settings, secrets, and S3 contract
 
@@ -32,20 +32,20 @@ Tasks are dependency-ordered. After each phase, build and run relevant tests bef
 - [x] T025 Map provider/client exceptions into application storage error categories.
 - [x] T026 Implement Settings Compose form for endpoint, region, bucket, access key, secret key.
 - [x] T027 Implement `Test connection` action and human-readable error state.
-- [ ] T028 Validate against a real Backblaze B2 S3-compatible endpoint.
-- [ ] T029 Inspect logs to confirm credentials/signing headers are not emitted.
+- [x] T028 Validate against a real Backblaze B2 S3-compatible endpoint.
+- [x] T029 Inspect logs to confirm credentials/signing headers are not emitted.
 - [x] T030 Build and test before Phase 4.
 
 ## Phase 4 — Single media upload
 
-- [ ] T040 Implement filename sanitization utility.
-- [ ] T041 Implement `RemoteKeyGenerator.kt` with deterministic photo/video date partitioning and collision-resistant ID.
-- [ ] T042 Add unit tests for remote key generation and filename edge cases.
-- [ ] T043 Implement `S3Uploader.kt` reading media through ContentResolver without full-file buffering.
-- [ ] T044 Attach reconstruction-safe object metadata (device id, original filename, media type, size, modified date, app format version).
-- [ ] T045 Upload one photo to real B2 and verify object key/content type.
-- [ ] T046 Upload a realistically large video and verify implementation does not allocate the whole file.
-- [ ] T047 Build and test before Phase 5.
+- [x] T040 Implement filename sanitization utility.
+- [x] T041 Implement `RemoteKeyGenerator.kt` with deterministic photo/video date partitioning and collision-resistant ID.
+- [x] T042 Add unit tests for remote key generation and filename edge cases.
+- [x] T043 Implement `S3Uploader.kt` reading media through ContentResolver without full-file buffering.
+- [x] T044 Attach reconstruction-safe object metadata (device id, original filename, media type, size, modified date, app format version).
+- [x] T045 Upload one photo to real B2 and verify object key/content type.
+- [x] T046 Upload a realistically large video and verify implementation does not allocate the whole file.
+- [x] T047 Build and test before Phase 5.
 
 ## Phase 5 — Room working index and scanner
 

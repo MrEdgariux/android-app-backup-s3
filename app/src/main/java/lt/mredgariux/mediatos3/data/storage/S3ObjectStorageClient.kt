@@ -73,7 +73,7 @@ class S3ObjectStorageClient @Inject constructor() : ObjectStorageClient {
         execute(config, credentials, "HEAD", key).use { response ->
             if (response.code == 404) return@withContext null
             requireSuccess(response)
-            ObjectHead(key, response.header("Content-Length")?.toLongOrNull() ?: 0, response.header("ETag")?.trim('"'), response.headers.names().filter { it.startsWith("x-amz-meta-", true) }.associate { it.removePrefix("x-amz-meta-") to response.header(it).orEmpty() })
+            ObjectHead(key, response.header("Content-Length")?.toLongOrNull() ?: 0, response.header("Content-Type"), response.header("ETag")?.trim('"'), response.headers.names().filter { it.startsWith("x-amz-meta-", true) }.associate { it.removePrefix("x-amz-meta-") to response.header(it).orEmpty() })
         }
     }
 

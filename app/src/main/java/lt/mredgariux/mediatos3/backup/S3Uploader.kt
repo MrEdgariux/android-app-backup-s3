@@ -1,0 +1,60 @@
+package lt.mredgariux.mediatos3.backup
+
+import android.content.ContentResolver
+import android.net.Uri
+import java.net.URLEncoder
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import lt.mredgariux.mediatos3.domain.model.MediaItem
+import lt.mredgariux.mediatos3.domain.model.StorageErrorCategory
+import lt.mredgariux.mediatos3.domain.model.StorageException
+import lt.mredgariux.mediatos3.domain.model.UploadResult
+import lt.mredgariux.mediatos3.domain.repository.ObjectStorageClient
+import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
+import lt.mredgariux.mediatos3.security.CredentialStore
+
+data class MediaUploadResult(val remoteKey: String, val upload: UploadResult)
+
+class S3Uploader @Inject constructor(
+    private val contentResolver: ContentResolver,
+    private val storageClient: ObjectStorageClient,
+    private val settingsRepository: SettingsRepository,
+    private val credentialStore: CredentialStore
+) {
+    suspend fun upload(item: MediaItem): MediaUploadResult = withContext(Dispatchers.IO) {
+        val settings = settingsRepository.current()
+        val credentials = credentialStore.load()
+        val uri = Uri.parse(item.contentUri)
+        val key = RemoteKeyGenerator.generate(item, settings.deviceId)
+        val metadata = mapOf(
+            "app-format-version" to "1",
+            "device-id" to settings.deviceId,
+            "original-filename" to URLEncoder.encode(item.filename, Charsets.UTF_8.name()),
+            "media-type" to item.mediaType.name,
+            "original-size" to item.sizeBytes.toString(),
+            "date-modified" to item.dateModifiedEpochSec.toString(),
+            "date-taken" to (item.dateTakenEpochMs?.toString() ?: "")
+        )
+        val result = storageClient.uploadObject(
+            config = settings.storage,
+            credentials = credentials,
+            key = key,
+            contentLength = item.sizeBytes,
+            contentType = item.mimeType,
+            metadata = metadata
+        ) {
+            contentResolver.openInputStream(uri)
+                ?: throw StorageException(StorageErrorCategory.OBJECT_NOT_FOUND, "The selected media file is no longer available")
+        }
+        val verified = storageClient.headObject(settings.storage, credentials, key)
+            ?: throw StorageException(StorageErrorCategory.OBJECT_NOT_FOUND, "Upload completed but the remote object could not be verified")
+        if (verified.size != item.sizeBytes) {
+            throw StorageException(StorageErrorCategory.UNKNOWN, "Remote object size verification failed")
+        }
+        if (!verified.contentType.equals(item.mimeType, ignoreCase = true)) {
+            throw StorageException(StorageErrorCategory.UNKNOWN, "Remote object content type verification failed")
+        }
+        MediaUploadResult(key, result)
+    }
+}
