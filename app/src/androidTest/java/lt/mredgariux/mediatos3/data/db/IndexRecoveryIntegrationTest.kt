@@ -101,17 +101,50 @@ class IndexRecoveryIntegrationTest {
         assertEquals(0, dao.count())
     }
 
+    @Test fun rebuildWithoutMetadataSnapshotsPaginatesMediaPrefixAndPublishesFreshIndex() = runTest {
+        val storage = MemoryObjectStorage(pageSize = 1).apply {
+            putObject("media/photos/2026/09/a.jpg", 120, "image/jpeg", mapOf(
+                "original-filename" to URLEncoder.encode("a photo.jpg", "UTF-8"),
+                "media-type" to "PHOTO", "original-size" to "120", "date-modified" to "100"
+            ))
+            putObject("media/videos/2026/09/b.mp4", 240, "video/mp4", mapOf(
+                "original-filename" to "b.mp4", "media-type" to "VIDEO", "original-size" to "240", "date-modified" to "200"
+            ))
+            putObject("unrelated/ignore.txt", 4, "text/plain", emptyMap())
+        }
+        assertTrue(storage.keys().none { it.startsWith("app-metadata/") })
+        val settings = RecoverySettingsRepository(BackupSettings(
+            storage = StorageConfig("https://example.test", "region", "bucket"),
+            deviceId = "rebuild-device", deviceFriendlyName = "Recovered Phone"
+        ))
+        val publisher = RecoverySnapshotPublisher()
+        val rebuilder = RemoteIndexRebuilder(storage, settings, credentials, IndexImporter(database, dao), publisher)
+
+        val result = rebuilder.rebuild()
+
+        assertEquals(2, result.listedObjects)
+        assertEquals(2, result.reconstructedRecords)
+        assertEquals(2, dao.count())
+        assertEquals(1, publisher.calls)
+        assertTrue(storage.listPrefixes.isNotEmpty())
+        assertTrue(storage.listPrefixes.all { it == RemoteIndexRebuilder.MEDIA_PREFIX })
+        assertNotNull(dao.findByRemoteKey("media/photos/2026/09/a.jpg"))
+        assertNotNull(dao.findByRemoteKey("media/videos/2026/09/b.mp4"))
+    }
+
     private fun recoveryMedia(id: Long) = MediaItem(id, "content://current/$id", "one.jpg", "image/jpeg", MediaType.PHOTO, 100, 10, 20, 30, "DCIM/")
 }
 
 private data class StoredObject(val bytes: ByteArray, val contentType: String?, val metadata: Map<String, String>, val eTag: String = "etag")
 
-private class MemoryObjectStorage : ObjectStorageClient {
+private class MemoryObjectStorage(private val pageSize: Int = Int.MAX_VALUE) : ObjectStorageClient {
     private val objects = linkedMapOf<String, StoredObject>()
     val operations = mutableListOf<String>()
+    val listPrefixes = mutableListOf<String>()
     fun keys(): Set<String> = objects.keys
     fun get(key: String) = objects[key]
     fun put(key: String, bytes: ByteArray, metadata: Map<String, String>) { objects[key] = StoredObject(bytes, "application/gzip", metadata) }
+    fun putObject(key: String, size: Int, contentType: String, metadata: Map<String, String>) { objects[key] = StoredObject(ByteArray(size), contentType, metadata) }
 
     override suspend fun testConnection(config: StorageConfig, credentials: Credentials) = StorageTestResult(true, "ok")
     override suspend fun uploadObject(config: StorageConfig, credentials: Credentials, key: String, contentLength: Long, contentType: String?, metadata: Map<String, String>, bodyProvider: suspend () -> InputStream): UploadResult {
@@ -128,9 +161,23 @@ private class MemoryObjectStorage : ObjectStorageClient {
     override suspend fun headObject(config: StorageConfig, credentials: Credentials, key: String): ObjectHead? = objects[key]?.let {
         ObjectHead(key, it.bytes.size.toLong(), it.contentType, it.eTag, it.metadata)
     }
-    override suspend fun listObjects(config: StorageConfig, credentials: Credentials, prefix: String, continuationToken: String?): ObjectPage =
-        ObjectPage(objects.filterKeys { it.startsWith(prefix) }.map { (key, value) -> RemoteObject(key, value.bytes.size.toLong(), "2026-09-19T10:00:00.000Z", value.eTag) }, null)
+    override suspend fun listObjects(config: StorageConfig, credentials: Credentials, prefix: String, continuationToken: String?): ObjectPage {
+        listPrefixes += prefix
+        val matching = objects.filterKeys { it.startsWith(prefix) }.entries.sortedBy { it.key }
+        val start = continuationToken?.toIntOrNull() ?: 0
+        val selected = matching.drop(start).take(pageSize)
+        val next = (start + selected.size).takeIf { it < matching.size }?.toString()
+        return ObjectPage(selected.map { (key, value) -> RemoteObject(key, value.bytes.size.toLong(), "2026-09-19T10:00:00.000Z", value.eTag) }, next)
+    }
     override suspend fun deleteObject(config: StorageConfig, credentials: Credentials, key: String) { objects.remove(key); operations += "delete:$key" }
+}
+
+private class RecoverySnapshotPublisher : IndexSnapshotPublisher {
+    var calls = 0
+    override suspend fun publish(): SnapshotPublishResult {
+        calls++
+        return SnapshotPublishResult("app-metadata/devices/rebuild-device/history/new.json.gz", calls, "checksum")
+    }
 }
 
 private class RecoverySettingsRepository(initial: BackupSettings) : SettingsRepository {

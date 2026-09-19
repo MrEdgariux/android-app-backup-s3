@@ -7,11 +7,15 @@ import lt.mredgariux.mediatos3.data.db.BackupItemDao
 import lt.mredgariux.mediatos3.data.db.BackupItemEntity
 import lt.mredgariux.mediatos3.domain.model.*
 
+interface RemoteRecordImporter {
+    suspend fun import(index: PortableIndexV1): Int
+}
+
 class IndexImporter @Inject constructor(
     private val database: AppDatabase,
     private val dao: BackupItemDao
-) {
-    suspend fun import(index: PortableIndexV1): Int {
+) : RemoteRecordImporter {
+    override suspend fun import(index: PortableIndexV1): Int {
         if (index.formatVersion != PortableIndexV1.FORMAT_VERSION) throw UnsupportedIndexVersionException(index.formatVersion)
         val now = System.currentTimeMillis()
         database.withTransaction {

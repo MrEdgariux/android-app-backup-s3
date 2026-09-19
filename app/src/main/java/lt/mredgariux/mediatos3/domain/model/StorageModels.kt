@@ -8,14 +8,16 @@ data class BackupSettings(
     val storage: StorageConfig = StorageConfig(), val deviceId: String, val deviceFriendlyName: String,
     val backupPhotos: Boolean = true, val backupVideos: Boolean = true, val automaticBackup: Boolean = false,
     val unmeteredOnly: Boolean = true, val chargingOnly: Boolean = false, val metadataHistoryRetention: Int = 10,
-    val lastMediaBackupEpochMs: Long? = null, val lastIndexSnapshotEpochMs: Long? = null
+    val lastMediaBackupEpochMs: Long? = null, val lastIndexSnapshotEpochMs: Long? = null,
+    val onboardingComplete: Boolean = false
 )
 
 data class Credentials(val accessKey: String, val secretKey: String) { val isComplete: Boolean get() = accessKey.isNotBlank() && secretKey.isNotBlank() }
 
 enum class StorageErrorCategory(val retryable: Boolean) {
     NETWORK_UNAVAILABLE(true), TIMEOUT(true), SERVICE_UNAVAILABLE(true), UNAUTHORIZED(false), ACCESS_DENIED(false),
-    BUCKET_NOT_FOUND(false), INVALID_ENDPOINT(false), OBJECT_NOT_FOUND(false), UNSUPPORTED_CONFIGURATION(false), UNKNOWN(false)
+    BUCKET_NOT_FOUND(false), INVALID_ENDPOINT(false), OBJECT_NOT_FOUND(false), MEDIA_PERMISSION(false),
+    LOCAL_MEDIA_MISSING(false), UNSUPPORTED_CONFIGURATION(false), UNKNOWN(false)
 }
 
 class StorageException(val category: StorageErrorCategory, message: String, cause: Throwable? = null) : Exception(message, cause)

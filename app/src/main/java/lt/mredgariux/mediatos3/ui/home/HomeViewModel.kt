@@ -2,6 +2,7 @@ package lt.mredgariux.mediatos3.ui.home
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.work.WorkInfo
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 import kotlinx.coroutines.flow.*
@@ -10,6 +11,8 @@ import lt.mredgariux.mediatos3.backup.BackupCoordinator
 import lt.mredgariux.mediatos3.backup.BackupScanner
 import lt.mredgariux.mediatos3.data.db.BackupItemDao
 import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
+import lt.mredgariux.mediatos3.worker.BackupWorker
+import lt.mredgariux.mediatos3.worker.WorkScheduler
 
 data class HomeUiState(
     val photos: Int = 0, val videos: Int = 0, val uploaded: Int = 0, val pending: Int = 0,
@@ -24,15 +27,27 @@ class HomeViewModel @Inject constructor(
     dao: BackupItemDao,
     private val scanner: BackupScanner,
     private val coordinator: BackupCoordinator,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val workScheduler: WorkScheduler
 ) : ViewModel() {
     private val scanning = MutableStateFlow(false)
     private val message = MutableStateFlow<String?>(null)
-    val state: StateFlow<HomeUiState> = combine(dao.observeOverview(), coordinator.progress, settingsRepository.settings, scanning, message) { overview, progress, settings, isScanning, text ->
+    private val workAndProgress = combine(workScheduler.manualWork, coordinator.progress) { work, progress -> work to progress }
+    val state: StateFlow<HomeUiState> = combine(dao.observeOverview(), workAndProgress, settingsRepository.settings, scanning, message) { overview, workProgress, settings, isScanning, text ->
+        val (work, progress) = workProgress
+        val workBusy = work?.state in setOf(WorkInfo.State.ENQUEUED, WorkInfo.State.BLOCKED, WorkInfo.State.RUNNING)
+        val workStatus = when (work?.state) {
+            WorkInfo.State.ENQUEUED -> "Backup queued"
+            WorkInfo.State.BLOCKED -> "Waiting for network"
+            WorkInfo.State.RUNNING -> work.progress.getString(BackupWorker.KEY_STATUS) ?: progress.status
+            WorkInfo.State.FAILED -> work.outputData.getString(BackupWorker.KEY_STATUS) ?: "Backup failed"
+            WorkInfo.State.SUCCEEDED -> work.outputData.getString(BackupWorker.KEY_STATUS) ?: progress.status
+            else -> progress.status
+        }
         HomeUiState(
             photos = overview.photos.toInt(), videos = overview.videos.toInt(), uploaded = overview.uploaded.toInt(),
             pending = overview.pending.toInt(), failed = overview.failed.toInt(), missingLocal = overview.missingLocal.toInt(),
-            busy = progress.running || isScanning, status = if (isScanning) "Scanning media" else progress.status,
+            busy = progress.running || workBusy || isScanning, status = if (isScanning) "Scanning media" else workStatus,
             currentItem = progress.currentItem, completed = progress.completed, total = progress.total, canBackup = overview.actionable > 0,
             message = text, lastBackupEpochMs = settings.lastMediaBackupEpochMs,
             lastIndexEpochMs = settings.lastIndexSnapshotEpochMs
@@ -47,16 +62,8 @@ class HomeViewModel @Inject constructor(
         scanning.value = false
     }
 
-    fun backupNow() = viewModelScope.launch {
+    fun backupNow() {
         message.value = null
-        runCatching { coordinator.runManual() }
-            .onSuccess { result ->
-                message.value = buildString {
-                    append("${result.succeeded} uploaded, ${result.failed} failed")
-                    if (result.snapshotPublished) append("; recovery index saved")
-                    result.snapshotError?.let { append("; $it") }
-                }
-            }
-            .onFailure { error -> message.value = error.message ?: "Backup could not start" }
+        workScheduler.enqueueManual()
     }
 }

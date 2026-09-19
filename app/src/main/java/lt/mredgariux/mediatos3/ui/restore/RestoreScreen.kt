@@ -7,7 +7,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
@@ -18,6 +18,8 @@ fun RestoreScreen(viewModel: RestoreViewModel = hiltViewModel()) {
         Text("Restore backup index", style = MaterialTheme.typography.headlineMedium)
         Text("Choose a device namespace. The newest valid snapshot is used; corrupt snapshots automatically fall back to older history.")
         OutlinedButton(onClick = viewModel::discover, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh recovery indexes") }
+        OutlinedButton(onClick = viewModel::rebuild, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Rebuild index from bucket") }
+        Text("Slower emergency fallback: lists only the app-owned media/ prefix when recovery snapshots are missing or unusable.", style = MaterialTheme.typography.bodySmall)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {

@@ -25,6 +25,8 @@ data class BackupRunResult(
     val attempted: Int,
     val succeeded: Int,
     val failed: Int,
+    val retryableFailures: Int,
+    val permanentFailures: Int,
     val snapshotPublished: Boolean,
     val snapshotError: String? = null
 )
@@ -49,6 +51,8 @@ class BackupCoordinator @Inject constructor(
         val queue = dao.queuedForUpload(settings.backupPhotos, settings.backupVideos)
         var succeeded = 0
         var failed = 0
+        var retryableFailures = 0
+        var permanentFailures = 0
         queue.forEachIndexed { index, queued ->
             val media = queued.toMediaItem()
             if (media == null || dao.claimForUpload(queued.id, System.currentTimeMillis()) == 0) return@forEachIndexed
@@ -63,6 +67,7 @@ class BackupCoordinator @Inject constructor(
                 val failure = RetryClassifier.classify(error)
                 dao.markFailed(queued.id, failure.code, failure.safeMessage, failure.retryable, System.currentTimeMillis())
                 failed++
+                if (failure.retryable) retryableFailures++ else permanentFailures++
             }
             mutableProgress.value = BackupProgress(true, "Uploading", queued.filename, index + 1, queue.size)
         }
@@ -75,7 +80,7 @@ class BackupCoordinator @Inject constructor(
                 .onSuccess { snapshotPublished = true }
                 .onFailure { snapshotError = it.message ?: "Recovery index publication failed" }
         }
-        val result = BackupRunResult(scanned, queue.size, succeeded, failed, snapshotPublished, snapshotError)
+        val result = BackupRunResult(scanned, queue.size, succeeded, failed, retryableFailures, permanentFailures, snapshotPublished, snapshotError)
         val terminalStatus = when {
             snapshotError != null -> "Media backed up; recovery index failed"
             failed > 0 -> "Completed with $failed failure(s)"

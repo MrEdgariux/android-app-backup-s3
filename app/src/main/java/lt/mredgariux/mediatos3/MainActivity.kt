@@ -12,6 +12,7 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.collectAsState
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
@@ -20,12 +21,24 @@ import lt.mredgariux.mediatos3.ui.home.HomeScreen
 import lt.mredgariux.mediatos3.ui.restore.RestoreScreen
 import lt.mredgariux.mediatos3.ui.settings.SettingsScreen
 import lt.mredgariux.mediatos3.ui.theme.MediaToS3Theme
+import lt.mredgariux.mediatos3.ui.AppRootViewModel
+import lt.mredgariux.mediatos3.ui.onboarding.OnboardingScreen
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState); enableEdgeToEdge()
-        setContent { MediaToS3Theme { AppNavigation() } }
+        setContent { MediaToS3Theme { AppRoot() } }
+    }
+}
+
+@Composable
+private fun AppRoot(viewModel: AppRootViewModel = hiltViewModel()) {
+    when (viewModel.onboardingComplete.collectAsState().value) {
+        true -> AppNavigation()
+        false -> OnboardingScreen()
+        null -> Unit
     }
 }
 
@@ -41,7 +54,7 @@ fun AppNavigation() {
     }) { padding ->
         NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
             composable("home") { HomeScreen() }
-            composable("settings") { SettingsScreen() }
+            composable("settings") { SettingsScreen(onOpenRestore = { navController.navigate("restore") }) }
             composable("restore") { RestoreScreen() }
         }
     }

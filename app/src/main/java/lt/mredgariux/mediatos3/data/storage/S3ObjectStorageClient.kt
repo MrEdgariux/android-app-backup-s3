@@ -142,6 +142,7 @@ class S3ObjectStorageClient @Inject constructor() : ObjectStorageClient {
             StorageErrorCategory.ACCESS_DENIED -> "The key does not have permission for this bucket"
             StorageErrorCategory.BUCKET_NOT_FOUND -> "Bucket or object was not found"
             StorageErrorCategory.SERVICE_UNAVAILABLE -> "Storage service is temporarily unavailable"
+            StorageErrorCategory.INVALID_ENDPOINT -> "The storage endpoint is invalid"
             else -> "Storage request failed (HTTP ${response.code})"
         }
         throw StorageException(category, message)

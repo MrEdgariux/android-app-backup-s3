@@ -10,6 +10,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import lt.mredgariux.mediatos3.backup.DeviceNamespace
 import lt.mredgariux.mediatos3.backup.RestoreManager
+import lt.mredgariux.mediatos3.backup.RemoteIndexRebuilder
 
 data class RestoreUiState(
     val devices: List<DeviceNamespace> = emptyList(),
@@ -18,7 +19,10 @@ data class RestoreUiState(
 )
 
 @HiltViewModel
-class RestoreViewModel @Inject constructor(private val restoreManager: RestoreManager) : ViewModel() {
+class RestoreViewModel @Inject constructor(
+    private val restoreManager: RestoreManager,
+    private val rebuilder: RemoteIndexRebuilder
+) : ViewModel() {
     private val mutableState = MutableStateFlow(RestoreUiState())
     val state: StateFlow<RestoreUiState> = mutableState.asStateFlow()
 
@@ -37,5 +41,17 @@ class RestoreViewModel @Inject constructor(private val restoreManager: RestoreMa
                 mutableState.value = mutableState.value.copy(busy = false, message = "Restored ${result.importedRecords} record(s)$fallback")
             }
             .onFailure { error -> mutableState.value = mutableState.value.copy(busy = false, message = error.message ?: "Restore failed") }
+    }
+
+    fun rebuild() = viewModelScope.launch {
+        mutableState.value = mutableState.value.copy(busy = true, message = "Listing app-owned media objects…")
+        runCatching { rebuilder.rebuild() }
+            .onSuccess { result ->
+                mutableState.value = mutableState.value.copy(
+                    busy = false,
+                    message = "Rebuilt ${result.reconstructedRecords} record(s) from ${result.listedObjects} remote object(s); a fresh recovery index was saved"
+                )
+            }
+            .onFailure { error -> mutableState.value = mutableState.value.copy(busy = false, message = error.message ?: "Remote rebuild failed") }
     }
 }

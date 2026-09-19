@@ -102,40 +102,40 @@ Tasks are dependency-ordered. After each phase, build and run relevant tests bef
 
 ## Phase 9 — WorkManager automation
 
-- [ ] T100 Implement `BackupWorker.kt` calling scan + batch backup + metadata snapshot.
-- [ ] T101 Implement `WorkScheduler.kt` with unique one-time manual work.
-- [ ] T102 Implement unique periodic automatic work.
-- [ ] T103 Map Wi-Fi/unmetered setting to WorkManager network constraint.
-- [ ] T104 Map charging setting to WorkManager charging constraint.
-- [ ] T105 Configure exponential backoff for transient failures.
-- [ ] T106 Prevent permanent configuration errors from endless retries.
-- [ ] T107 Re-schedule periodic work when backup constraint settings change.
-- [ ] T108 Expose WorkManager progress/status to Home UI.
-- [ ] T109 Validate behavior under offline/network-restored scenarios.
-- [ ] T110 Build and test before Phase 10.
+- [x] T100 Implement `BackupWorker.kt` calling scan + batch backup + metadata snapshot.
+- [x] T101 Implement `WorkScheduler.kt` with unique one-time manual work.
+- [x] T102 Implement unique periodic automatic work.
+- [x] T103 Map Wi-Fi/unmetered setting to WorkManager network constraint.
+- [x] T104 Map charging setting to WorkManager charging constraint.
+- [x] T105 Configure exponential backoff for transient failures.
+- [x] T106 Prevent permanent configuration errors from endless retries.
+- [x] T107 Re-schedule periodic work when backup constraint settings change.
+- [x] T108 Expose WorkManager progress/status to Home UI.
+- [x] T109 Validate behavior under offline/network-restored scenarios.
+- [x] T110 Build and test before Phase 10.
 
 ## Phase 10 — Emergency remote index rebuild
 
-- [ ] T120 Implement paginated listing scoped to application media prefix.
-- [ ] T121 Implement `RemoteIndexRebuilder.kt` using remote key/object metadata.
-- [ ] T122 Reconstruct useful Room UPLOADED records without local URIs.
-- [ ] T123 Add Restore UI action `Rebuild index from bucket` with warning that it is slower fallback recovery.
-- [ ] T124 After rebuild, generate/publish a fresh portable index snapshot.
-- [ ] T125 Test with all metadata snapshots removed from a dedicated test namespace.
-- [ ] T126 Build and test before Phase 11.
+- [x] T120 Implement paginated listing scoped to application media prefix.
+- [x] T121 Implement `RemoteIndexRebuilder.kt` using remote key/object metadata.
+- [x] T122 Reconstruct useful Room UPLOADED records without local URIs.
+- [x] T123 Add Restore UI action `Rebuild index from bucket` with warning that it is slower fallback recovery.
+- [x] T124 After rebuild, generate/publish a fresh portable index snapshot.
+- [x] T125 Test with all metadata snapshots removed from a dedicated test namespace.
+- [x] T126 Build and test before Phase 11.
 
 ## Phase 11 — Error handling, polish, and release
 
-- [ ] T130 Handle permission denial/revocation without crashes.
-- [ ] T131 Handle local URI disappearing during upload.
-- [ ] T132 Handle invalid endpoint, DNS failure, timeout, 401/403, missing bucket, and server 5xx with categorized messages.
-- [ ] T133 Verify local deletion never triggers remote media deletion in v1.
-- [ ] T134 Add onboarding flow: permissions → storage config → connection test → detect prior metadata → restore or new device.
-- [ ] T135 Add Settings actions: backup index now, restore index, rebuild index.
-- [ ] T136 Add device friendly-name UI; preserve internal UUID.
-- [ ] T137 Add README with build, B2 setup, least-privilege key, architecture, backup, restore, fallback, security, and known limits.
-- [ ] T138 Run unit/instrumented tests available for project.
-- [ ] T139 Run lint/static checks configured by project and fix actionable issues.
-- [ ] T140 Build debug and release variants successfully.
-- [ ] T141 Verify no credentials or test secrets are committed to repository.
-- [ ] T142 Perform final acceptance checklist in `checklists/requirements.md`.
+- [x] T130 Handle permission denial/revocation without crashes.
+- [x] T131 Handle local URI disappearing during upload.
+- [x] T132 Handle invalid endpoint, DNS failure, timeout, 401/403, missing bucket, and server 5xx with categorized messages.
+- [x] T133 Verify local deletion never triggers remote media deletion in v1.
+- [x] T134 Add onboarding flow: permissions → storage config → connection test → detect prior metadata → restore or new device.
+- [x] T135 Add Settings actions: backup index now, restore index, rebuild index.
+- [x] T136 Add device friendly-name UI; preserve internal UUID.
+- [x] T137 Add README with build, B2 setup, least-privilege key, architecture, backup, restore, fallback, security, and known limits.
+- [x] T138 Run unit/instrumented tests available for project.
+- [x] T139 Run lint/static checks configured by project and fix actionable issues.
+- [x] T140 Build debug and release variants successfully.
+- [x] T141 Verify no credentials or test secrets are committed to repository.
+- [x] T142 Perform final acceptance checklist in `checklists/requirements.md`.

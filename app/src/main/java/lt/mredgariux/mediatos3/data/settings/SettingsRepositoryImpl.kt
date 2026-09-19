@@ -32,6 +32,7 @@ class SettingsRepositoryImpl @Inject constructor(@ApplicationContext context: Co
             .putBoolean("automatic", settings.automaticBackup).putBoolean("unmetered", settings.unmeteredOnly)
             .putBoolean("charging", settings.chargingOnly).putInt("retention", settings.metadataHistoryRetention.coerceAtLeast(2))
             .putLong("lastMedia", settings.lastMediaBackupEpochMs ?: -1).putLong("lastIndex", settings.lastIndexSnapshotEpochMs ?: -1)
+            .putBoolean("onboardingComplete", settings.onboardingComplete)
             .apply()
         state.value = read()
     }
@@ -42,15 +43,17 @@ class SettingsRepositoryImpl @Inject constructor(@ApplicationContext context: Co
     private fun read(): BackupSettings {
         val deviceId = prefs.getString("deviceId", null) ?: UUID.randomUUID().toString().also { prefs.edit().putString("deviceId", it).apply() }
         val defaultName = "${Build.MANUFACTURER} ${Build.MODEL}".trim().ifBlank { "Android device" }
+        val endpoint = prefs.getString("endpoint", "")!!
         return BackupSettings(
-            storage = StorageConfig(prefs.getString("endpoint", "")!!, prefs.getString("region", "us-west-004")!!, prefs.getString("bucket", "")!!, prefs.getString("provider", "Backblaze B2")!!),
+            storage = StorageConfig(endpoint, prefs.getString("region", "us-west-004")!!, prefs.getString("bucket", "")!!, prefs.getString("provider", "Backblaze B2")!!),
             deviceId = deviceId,
             deviceFriendlyName = prefs.getString("deviceName", defaultName)!!,
             backupPhotos = prefs.getBoolean("photos", true), backupVideos = prefs.getBoolean("videos", true),
             automaticBackup = prefs.getBoolean("automatic", false), unmeteredOnly = prefs.getBoolean("unmetered", true),
             chargingOnly = prefs.getBoolean("charging", false), metadataHistoryRetention = prefs.getInt("retention", 10),
             lastMediaBackupEpochMs = prefs.getLong("lastMedia", -1).takeIf { it >= 0 },
-            lastIndexSnapshotEpochMs = prefs.getLong("lastIndex", -1).takeIf { it >= 0 }
+            lastIndexSnapshotEpochMs = prefs.getLong("lastIndex", -1).takeIf { it >= 0 },
+            onboardingComplete = prefs.getBoolean("onboardingComplete", endpoint.isNotBlank())
         )
     }
 }

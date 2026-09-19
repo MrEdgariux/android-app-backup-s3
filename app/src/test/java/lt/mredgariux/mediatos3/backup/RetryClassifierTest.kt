@@ -17,6 +17,8 @@ class RetryClassifierTest {
         assertFalse(RetryClassifier.classify(StorageException(StorageErrorCategory.UNAUTHORIZED, "bad key")).retryable)
         assertFalse(RetryClassifier.classify(StorageException(StorageErrorCategory.ACCESS_DENIED, "denied")).retryable)
         assertFalse(RetryClassifier.classify(SecurityException("permission")).retryable)
+        assertFalse(RetryClassifier.classify(StorageException(StorageErrorCategory.LOCAL_MEDIA_MISSING, "gone")).retryable)
+        assertFalse(RetryClassifier.classify(StorageException(StorageErrorCategory.MEDIA_PERMISSION, "revoked")).retryable)
     }
 
     @Test fun `unknown errors expose bounded safe message`() {
