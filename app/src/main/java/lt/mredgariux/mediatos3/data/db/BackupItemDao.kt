@@ -11,6 +11,15 @@ interface BackupItemDao {
     @Query("SELECT * FROM backup_items WHERE id = :id LIMIT 1")
     suspend fun findById(id: Long): BackupItemEntity?
 
+    @Query("SELECT * FROM backup_items WHERE remoteKey = :remoteKey LIMIT 1")
+    suspend fun findByRemoteKey(remoteKey: String): BackupItemEntity?
+
+    @Query("SELECT * FROM backup_items WHERE filename = :filename AND mediaType = :mediaType AND sizeBytes = :sizeBytes AND dateModifiedEpochSec = :dateModified LIMIT 1")
+    suspend fun findMetadataMatch(filename: String, mediaType: String, sizeBytes: Long, dateModified: Long): BackupItemEntity?
+
+    @Query("SELECT * FROM backup_items WHERE mediaStoreKey IS NULL AND status = 'UPLOADED' AND filename = :filename AND mediaType = :mediaType AND sizeBytes = :sizeBytes AND dateModifiedEpochSec = :dateModified LIMIT 1")
+    suspend fun findRecoveredMatch(filename: String, mediaType: String, sizeBytes: Long, dateModified: Long): BackupItemEntity?
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insert(item: BackupItemEntity): Long
 
@@ -19,6 +28,9 @@ interface BackupItemDao {
 
     @Query("SELECT * FROM backup_items WHERE (status = 'PENDING' OR (status = 'FAILED' AND lastErrorRetryable = 1)) AND ((mediaType = 'PHOTO' AND :includePhotos = 1) OR (mediaType = 'VIDEO' AND :includeVideos = 1)) ORDER BY dateAddedEpochSec, id")
     suspend fun queuedForUpload(includePhotos: Boolean, includeVideos: Boolean): List<BackupItemEntity>
+
+    @Query("SELECT * FROM backup_items WHERE status = 'UPLOADED' AND remoteKey IS NOT NULL ORDER BY remoteKey")
+    suspend fun uploaded(): List<BackupItemEntity>
 
     @Query("UPDATE backup_items SET status = 'UPLOADING', updatedAtEpochMs = :now WHERE id = :id AND (status = 'PENDING' OR (status = 'FAILED' AND lastErrorRetryable = 1))")
     suspend fun claimForUpload(id: Long, now: Long): Int

@@ -19,6 +19,8 @@ import lt.mredgariux.mediatos3.data.storage.S3ObjectStorageClient
 import lt.mredgariux.mediatos3.domain.repository.*
 import lt.mredgariux.mediatos3.backup.MediaUploader
 import lt.mredgariux.mediatos3.backup.S3Uploader
+import lt.mredgariux.mediatos3.backup.IndexSnapshotManager
+import lt.mredgariux.mediatos3.backup.IndexSnapshotPublisher
 
 @Module
 @InstallIn(SingletonComponent::class)
@@ -27,6 +29,7 @@ abstract class BindingsModule {
     @Binds abstract fun settingsRepository(impl: SettingsRepositoryImpl): SettingsRepository
     @Binds abstract fun storageClient(impl: S3ObjectStorageClient): ObjectStorageClient
     @Binds abstract fun mediaUploader(impl: S3Uploader): MediaUploader
+    @Binds abstract fun indexSnapshotPublisher(impl: IndexSnapshotManager): IndexSnapshotPublisher
 }
 
 @Module

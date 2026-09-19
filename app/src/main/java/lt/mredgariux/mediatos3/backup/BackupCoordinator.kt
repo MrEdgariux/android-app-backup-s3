@@ -20,14 +20,22 @@ data class BackupProgress(
     val total: Int = 0
 )
 
-data class BackupRunResult(val scanned: Int, val attempted: Int, val succeeded: Int, val failed: Int)
+data class BackupRunResult(
+    val scanned: Int,
+    val attempted: Int,
+    val succeeded: Int,
+    val failed: Int,
+    val snapshotPublished: Boolean,
+    val snapshotError: String? = null
+)
 
 @Singleton
 class BackupCoordinator @Inject constructor(
     private val scanner: BackupScanner,
     private val dao: BackupItemDao,
     private val uploader: MediaUploader,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val snapshotPublisher: IndexSnapshotPublisher
 ) {
     private val mutex = Mutex()
     private val mutableProgress = MutableStateFlow(BackupProgress())
@@ -59,8 +67,21 @@ class BackupCoordinator @Inject constructor(
             mutableProgress.value = BackupProgress(true, "Uploading", queued.filename, index + 1, queue.size)
         }
         if (succeeded > 0) settingsRepository.updateLastMediaBackup(System.currentTimeMillis())
-        val result = BackupRunResult(scanned, queue.size, succeeded, failed)
-        mutableProgress.value = BackupProgress(false, if (failed == 0) "Backup complete" else "Completed with $failed failure(s)", completed = queue.size, total = queue.size)
+        var snapshotPublished = false
+        var snapshotError: String? = null
+        if (succeeded > 0) {
+            mutableProgress.value = BackupProgress(true, "Publishing recovery index", completed = queue.size, total = queue.size)
+            runCatching { snapshotPublisher.publish() }
+                .onSuccess { snapshotPublished = true }
+                .onFailure { snapshotError = it.message ?: "Recovery index publication failed" }
+        }
+        val result = BackupRunResult(scanned, queue.size, succeeded, failed, snapshotPublished, snapshotError)
+        val terminalStatus = when {
+            snapshotError != null -> "Media backed up; recovery index failed"
+            failed > 0 -> "Completed with $failed failure(s)"
+            else -> "Backup complete"
+        }
+        mutableProgress.value = BackupProgress(false, terminalStatus, completed = queue.size, total = queue.size)
         result
     }
 }

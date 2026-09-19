@@ -18,7 +18,17 @@ class BackupScanner @Inject constructor(
             val key = media.mediaStoreKey()
             val existing = dao.findByMediaStoreKey(key)
             if (existing == null) {
-                dao.insert(media.toEntity(now))
+                val recovered = dao.findRecoveredMatch(media.filename, media.mediaType.name, media.sizeBytes, media.dateModifiedEpochSec)
+                if (recovered == null) {
+                    dao.insert(media.toEntity(now))
+                } else {
+                    dao.update(recovered.copy(
+                        mediaStoreKey = key, mediaStoreId = media.mediaStoreId, mediaUri = media.contentUri,
+                        filename = media.filename, mimeType = media.mimeType, mediaType = media.mediaType,
+                        dateAddedEpochSec = media.dateAddedEpochSec, dateTakenEpochMs = media.dateTakenEpochMs,
+                        relativePath = media.relativePath, updatedAtEpochMs = now
+                    ))
+                }
             } else {
                 val changed = existing.sizeBytes != media.sizeBytes || existing.dateModifiedEpochSec != media.dateModifiedEpochSec
                 val restoredStatus = when {

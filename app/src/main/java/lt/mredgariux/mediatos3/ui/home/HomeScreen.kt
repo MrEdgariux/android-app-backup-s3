@@ -33,6 +33,7 @@ fun HomeScreen(viewModel: HomeViewModel = hiltViewModel()) {
         if (state.total > 0) LinearProgressIndicator(progress = { state.completed.toFloat() / state.total }, modifier = Modifier.fillMaxWidth())
         state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
         Text("Last successful backup: ${state.lastBackupEpochMs?.let { DateFormat.getDateTimeInstance().format(Date(it)) } ?: "Never"}")
+        Text("Last recovery index: ${state.lastIndexEpochMs?.let { DateFormat.getDateTimeInstance().format(Date(it)) } ?: "Never"}")
         Button(onClick = viewModel::backupNow, enabled = !state.busy && state.canBackup, modifier = Modifier.fillMaxWidth()) { Text("Backup now") }
         OutlinedButton(onClick = { launcher.launch(permissions) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Grant media access / rescan") }
         if (state.missingLocal > 0) Text("${state.missingLocal} backed-up item(s) are no longer on this device. Remote copies were not deleted.", style = MaterialTheme.typography.bodySmall)

@@ -74,31 +74,31 @@ Tasks are dependency-ordered. After each phase, build and run relevant tests bef
 
 ## Phase 7 — Portable index export and remote snapshots
 
-- [ ] T070 Define portable index v1 DTOs matching `contracts/backup-index.md`.
-- [ ] T071 Implement `IndexExporter.kt` from UPLOADED Room records.
-- [ ] T072 Implement gzip compression/decompression utilities.
-- [ ] T073 Implement SHA-256 integrity calculation and validation.
-- [ ] T074 Implement `IndexImporter.kt` with formatVersion validation.
-- [ ] T075 Add round-trip tests: DB/domain → export → gzip → checksum → gunzip → parse.
-- [ ] T076 Implement `IndexSnapshotManager.kt` to publish unique history snapshot first.
-- [ ] T077 Implement latest snapshot publication only after successful history upload.
-- [ ] T078 Implement retention of newest 10 history snapshots without deleting the newest known-good snapshot.
-- [ ] T079 Trigger snapshot after successful/manual backup batch rather than after every media object.
-- [ ] T080 Persist/display last successful metadata snapshot time.
-- [ ] T081 Build and test before Phase 8.
+- [x] T070 Define portable index v1 DTOs matching `contracts/backup-index.md`.
+- [x] T071 Implement `IndexExporter.kt` from UPLOADED Room records.
+- [x] T072 Implement gzip compression/decompression utilities.
+- [x] T073 Implement SHA-256 integrity calculation and validation.
+- [x] T074 Implement `IndexImporter.kt` with formatVersion validation.
+- [x] T075 Add round-trip tests: DB/domain → export → gzip → checksum → gunzip → parse.
+- [x] T076 Implement `IndexSnapshotManager.kt` to publish unique history snapshot first.
+- [x] T077 Implement latest snapshot publication only after successful history upload.
+- [x] T078 Implement retention of newest 10 history snapshots without deleting the newest known-good snapshot.
+- [x] T079 Trigger snapshot after successful/manual backup batch rather than after every media object.
+- [x] T080 Persist/display last successful metadata snapshot time.
+- [x] T081 Build and test before Phase 8.
 
 ## Phase 8 — Restore workflow
 
-- [ ] T090 Implement discovery of device namespaces under `app-metadata/devices/`.
-- [ ] T091 Implement Restore UI showing available device names/IDs and snapshot dates where available.
-- [ ] T092 Download and validate newest candidate snapshot.
-- [ ] T093 On checksum/parse failure, try older history snapshots in order.
-- [ ] T094 Import selected valid index transactionally into Room.
-- [ ] T095 Implement post-restore MediaStore reconciliation without trusting old content URIs.
-- [ ] T096 Ensure recovered UPLOADED records are not blindly queued for upload.
-- [ ] T097 Add tests for corrupted latest snapshot fallback.
+- [x] T090 Implement discovery of device namespaces under `app-metadata/devices/`.
+- [x] T091 Implement Restore UI showing available device names/IDs and snapshot dates where available.
+- [x] T092 Download and validate newest candidate snapshot.
+- [x] T093 On checksum/parse failure, try older history snapshots in order.
+- [x] T094 Import selected valid index transactionally into Room.
+- [x] T095 Implement post-restore MediaStore reconciliation without trusting old content URIs.
+- [x] T096 Ensure recovered UPLOADED records are not blindly queued for upload.
+- [x] T097 Add tests for corrupted latest snapshot fallback.
 - [ ] T098 Simulate fresh install/app-data clear and validate restore against real test bucket.
-- [ ] T099 Build and test before Phase 9.
+- [x] T099 Build and test before Phase 9.
 
 ## Phase 9 — WorkManager automation
 

@@ -1,19 +1,36 @@
 package lt.mredgariux.mediatos3.ui.restore
 
 import androidx.compose.foundation.layout.*
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.CloudDownload
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
 @Composable
-fun RestoreScreen() {
-    Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
-        Icon(Icons.Outlined.CloudDownload, null, Modifier.size(64.dp), tint = MaterialTheme.colorScheme.primary)
-        Spacer(Modifier.height(16.dp)); Text("Restore", style = MaterialTheme.typography.headlineMedium)
-        Spacer(Modifier.height(8.dp)); Text("The restore workflow is planned for Phase 8. Storage configuration and connection testing are ready now.")
+fun RestoreScreen(viewModel: RestoreViewModel = hiltViewModel()) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { viewModel.discover() }
+    Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("Restore backup index", style = MaterialTheme.typography.headlineMedium)
+        Text("Choose a device namespace. The newest valid snapshot is used; corrupt snapshots automatically fall back to older history.")
+        OutlinedButton(onClick = viewModel::discover, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh recovery indexes") }
+        if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        state.message?.let { Text(it, color = MaterialTheme.colorScheme.primary) }
+        LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.weight(1f)) {
+            items(state.devices, key = { it.deviceId }) { device ->
+                ElevatedCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(device.friendlyName, style = MaterialTheme.typography.titleMedium)
+                        Text(device.deviceId, style = MaterialTheme.typography.bodySmall)
+                        device.latestSnapshotTime?.let { Text("Latest: $it", style = MaterialTheme.typography.bodySmall) }
+                        Button(onClick = { viewModel.restore(device.deviceId) }, enabled = !state.busy) { Text("Restore this index") }
+                    }
+                }
+            }
+        }
     }
 }

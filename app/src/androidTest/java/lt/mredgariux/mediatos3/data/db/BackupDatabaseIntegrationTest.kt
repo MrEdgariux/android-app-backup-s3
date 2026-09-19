@@ -67,22 +67,26 @@ class BackupDatabaseIntegrationTest {
         val repository = FakeMediaRepository(mutableListOf(media(1), media(2), media(3)))
         val uploader = FakeUploader()
         val settings = FakeSettingsRepository()
-        val coordinator = BackupCoordinator(BackupScanner(repository, dao), dao, uploader, settings)
+        val snapshots = FakeSnapshotPublisher()
+        val coordinator = BackupCoordinator(BackupScanner(repository, dao), dao, uploader, settings, snapshots)
 
         val first = coordinator.runManual()
         assertEquals(3, first.attempted)
         assertEquals(2, first.succeeded)
         assertEquals(1, first.failed)
         assertEquals(listOf(1L, 2L, 3L), uploader.calls)
+        assertEquals(1, snapshots.calls)
 
         val second = coordinator.runManual()
         assertEquals(1, second.attempted)
         assertEquals(1, second.succeeded)
         assertEquals(listOf(1L, 2L, 3L, 2L), uploader.calls)
+        assertEquals(2, snapshots.calls)
 
         val third = coordinator.runManual()
         assertEquals(0, third.attempted)
         assertEquals(4, uploader.calls.size)
+        assertEquals(2, snapshots.calls)
     }
 
     private fun media(id: Long) = MediaItem(
@@ -104,6 +108,14 @@ private class FakeUploader : MediaUploader {
         calls += item.mediaStoreId
         if (item.mediaStoreId == 2L && !failedOnce) { failedOnce = true; throw IOException("temporary") }
         return MediaUploadResult("media/test/${item.mediaStoreId}", UploadResult("etag-${item.mediaStoreId}"))
+    }
+}
+
+private class FakeSnapshotPublisher : IndexSnapshotPublisher {
+    var calls = 0
+    override suspend fun publish(): SnapshotPublishResult {
+        calls++
+        return SnapshotPublishResult("history/$calls.json.gz", calls, "checksum")
     }
 }
 

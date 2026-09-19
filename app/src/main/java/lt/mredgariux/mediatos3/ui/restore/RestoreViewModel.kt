@@ -1,0 +1,41 @@
+package lt.mredgariux.mediatos3.ui.restore
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import dagger.hilt.android.lifecycle.HiltViewModel
+import javax.inject.Inject
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import lt.mredgariux.mediatos3.backup.DeviceNamespace
+import lt.mredgariux.mediatos3.backup.RestoreManager
+
+data class RestoreUiState(
+    val devices: List<DeviceNamespace> = emptyList(),
+    val busy: Boolean = false,
+    val message: String? = null
+)
+
+@HiltViewModel
+class RestoreViewModel @Inject constructor(private val restoreManager: RestoreManager) : ViewModel() {
+    private val mutableState = MutableStateFlow(RestoreUiState())
+    val state: StateFlow<RestoreUiState> = mutableState.asStateFlow()
+
+    fun discover() = viewModelScope.launch {
+        mutableState.value = mutableState.value.copy(busy = true, message = null)
+        runCatching { restoreManager.discoverDevices() }
+            .onSuccess { devices -> mutableState.value = RestoreUiState(devices, false, if (devices.isEmpty()) "No recovery indexes found" else null) }
+            .onFailure { error -> mutableState.value = mutableState.value.copy(busy = false, message = error.message ?: "Unable to discover recovery indexes") }
+    }
+
+    fun restore(deviceId: String) = viewModelScope.launch {
+        mutableState.value = mutableState.value.copy(busy = true, message = "Validating recovery snapshots…")
+        runCatching { restoreManager.restore(deviceId) }
+            .onSuccess { result ->
+                val fallback = if (result.usedHistoryFallback) " using a valid history fallback" else ""
+                mutableState.value = mutableState.value.copy(busy = false, message = "Restored ${result.importedRecords} record(s)$fallback")
+            }
+            .onFailure { error -> mutableState.value = mutableState.value.copy(busy = false, message = error.message ?: "Restore failed") }
+    }
+}
