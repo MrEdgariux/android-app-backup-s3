@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Home
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -18,6 +19,7 @@ import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.*
 import dagger.hilt.android.AndroidEntryPoint
 import lt.mredgariux.mediatos3.ui.home.HomeScreen
+import lt.mredgariux.mediatos3.gallery.GalleryScreen
 import lt.mredgariux.mediatos3.ui.restore.RestoreScreen
 import lt.mredgariux.mediatos3.ui.restore.RestoreViewModel
 import lt.mredgariux.mediatos3.ui.settings.SettingsScreen
@@ -48,13 +50,19 @@ private data class Destination(val route: String, val label: String, val icon: a
 @Composable
 fun AppNavigation(restoreViewModel: RestoreViewModel = hiltViewModel()) {
     val navController = rememberNavController()
-    val destinations = listOf(Destination("home", "Home", Icons.Outlined.Home), Destination("settings", "Settings", Icons.Outlined.Settings), Destination("restore", "Restore", Icons.Outlined.CloudDownload))
+    val destinations = listOf(
+        Destination("home", "Home", Icons.Outlined.Home),
+        Destination("gallery", "Gallery", Icons.Outlined.PhotoLibrary),
+        Destination("settings", "Settings", Icons.Outlined.Settings),
+        Destination("restore", "Restore", Icons.Outlined.CloudDownload)
+    )
     val entry by navController.currentBackStackEntryAsState(); val current = entry?.destination?.route
     Scaffold(bottomBar = {
         NavigationBar { destinations.forEach { item -> NavigationBarItem(selected = current == item.route, onClick = { navController.navigate(item.route) { popUpTo(navController.graph.findStartDestination().id) { saveState = true }; launchSingleTop = true; restoreState = true } }, icon = { Icon(item.icon, item.label) }, label = { Text(item.label) }) } }
     }) { padding ->
         NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
             composable("home") { HomeScreen() }
+            composable("gallery") { GalleryScreen() }
             composable("settings") { SettingsScreen(onOpenRestore = { navController.navigate("restore") }) }
             composable("restore") { RestoreScreen(restoreViewModel) }
         }

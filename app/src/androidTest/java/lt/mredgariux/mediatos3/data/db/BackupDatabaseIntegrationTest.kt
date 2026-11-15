@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.io.IOException
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.runTest
 import org.junit.*
@@ -103,6 +104,25 @@ class BackupDatabaseIntegrationTest {
         assertEquals(1, coordinator.runManual(reuseRecentScan = false).succeeded)
         assertEquals(2, repository.scanCount)
         assertEquals(BackupStatus.UPLOADED, dao.findByMediaStoreKey("PHOTO:3")?.status)
+    }
+
+    @Test fun galleryAndRecoveryIndexKeepCloudOnlyItemsUntilBackupIsRemoved() = runTest {
+        val repository = FakeMediaRepository(mutableListOf(media(1), media(2)))
+        val scanner = BackupScanner(repository, dao)
+        scanner.scan()
+        val first = requireNotNull(dao.findByMediaStoreKey("PHOTO:1"))
+        val key = "media/photos/first.jpg"
+        dao.claimForUpload(first.id, 10)
+        dao.markUploaded(first.id, key, 11, "etag", null)
+        repository.items.removeAt(0)
+        scanner.scan()
+
+        assertEquals(BackupStatus.MISSING_LOCAL, dao.observeBackedUpMedia().first().single().status)
+        assertEquals(key, dao.uploaded().single().remoteKey)
+        dao.removeBackup(first.id, key)
+        assertTrue(dao.observeBackedUpMedia().first().isEmpty())
+        assertTrue(dao.uploaded().isEmpty())
+        assertNotNull(dao.findByMediaStoreKey("PHOTO:2"))
     }
 
     private fun media(id: Long) = MediaItem(

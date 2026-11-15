@@ -5,6 +5,8 @@ import java.net.URLEncoder
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import lt.mredgariux.mediatos3.domain.model.*
 import lt.mredgariux.mediatos3.domain.repository.ObjectStorageClient
 import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
@@ -23,7 +25,9 @@ class IndexSnapshotManager @Inject constructor(
     private val settingsRepository: SettingsRepository,
     private val credentialStore: CredentialStore
 ) : IndexSnapshotPublisher {
-    override suspend fun publish(): SnapshotPublishResult {
+    private val publishMutex = Mutex()
+
+    override suspend fun publish(): SnapshotPublishResult = publishMutex.withLock {
         val settings = settingsRepository.current()
         val credentials = credentialStore.load()
         val index = exporter.export(settings)
@@ -46,7 +50,7 @@ class IndexSnapshotManager @Inject constructor(
         upload(settings.storage, credentials, "$base/latest.json.gz", compressed, metadata)
         enforceRetention(settings, credentials, "$base/history/", historyKey)
         settingsRepository.updateLastIndexSnapshot(System.currentTimeMillis())
-        return SnapshotPublishResult(historyKey, index.records.size, checksum)
+        SnapshotPublishResult(historyKey, index.records.size, checksum)
     }
 
     private suspend fun upload(config: StorageConfig, credentials: Credentials, key: String, bytes: ByteArray, metadata: Map<String, String>) {

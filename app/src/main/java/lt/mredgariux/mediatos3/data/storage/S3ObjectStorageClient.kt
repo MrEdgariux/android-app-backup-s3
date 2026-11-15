@@ -3,6 +3,7 @@ package lt.mredgariux.mediatos3.data.storage
 import java.io.ByteArrayInputStream
 import java.io.IOException
 import java.io.InputStream
+import java.io.File
 import java.net.SocketTimeoutException
 import java.net.URI
 import java.net.URLEncoder
@@ -18,6 +19,8 @@ import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import lt.mredgariux.mediatos3.domain.model.*
 import lt.mredgariux.mediatos3.domain.repository.ObjectStorageClient
 import okhttp3.MediaType.Companion.toMediaTypeOrNull
@@ -28,6 +31,8 @@ import okhttp3.Response
 import okio.BufferedSink
 import org.xmlpull.v1.XmlPullParser
 import org.xmlpull.v1.XmlPullParserFactory
+
+internal data class MediaObjectVersion(val id: String, val deleteMarker: Boolean)
 
 @Singleton
 class S3ObjectStorageClient @Inject constructor() : ObjectStorageClient {
@@ -66,6 +71,62 @@ class S3ObjectStorageClient @Inject constructor() : ObjectStorageClient {
         execute(config, credentials, "GET", key).use { response ->
             requireSuccess(response)
             DownloadResult(response.body?.bytes() ?: ByteArray(0), metadata(response))
+        }
+    }
+
+    suspend fun downloadMedia(config: StorageConfig, credentials: Credentials, key: String, file: File) = withContext(Dispatchers.IO) {
+        execute(config, credentials, "GET", key).use { response ->
+            requireSuccess(response)
+            val body = requireNotNull(response.body)
+            body.byteStream().use { input ->
+                file.outputStream().use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        currentCoroutineContext().ensureActive()
+                        val read = input.read(buffer)
+                        if (read == -1) break
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            if (body.contentLength() >= 0 && body.contentLength() != file.length()) {
+                throw IOException("The media download was incomplete")
+            }
+        }
+    }
+
+    internal suspend fun listMediaVersions(config: StorageConfig, credentials: Credentials, key: String): List<MediaObjectVersion> = withContext(Dispatchers.IO) {
+        val versions = mutableListOf<MediaObjectVersion>()
+        val seen = mutableSetOf<Pair<String, String?>>()
+        var cursor: Pair<String, String?>? = null
+        do {
+            val query = buildMap {
+                put("versions", "")
+                put("prefix", key)
+                cursor?.let { (marker, version) ->
+                    put("key-marker", marker)
+                    version?.let { put("version-id-marker", it) }
+                }
+            }
+            cursor = execute(config, credentials, "GET", null, query).use { response ->
+                requireSuccess(response)
+                val page = parseMediaVersionPage(requireNotNull(response.body).byteStream(), key)
+                versions += page.versions
+                page.cursor
+            }
+            cursor?.let { check(seen.add(it)) { "Bucket repeated an object version page" } }
+        } while (cursor != null)
+        versions.distinct()
+    }
+
+    internal suspend fun deleteMediaVersions(config: StorageConfig, credentials: Credentials, key: String, versions: List<MediaObjectVersion>) = withContext(Dispatchers.IO) {
+        // Remove older data first and keep markers until all data versions are gone.
+        versions.asReversed().sortedBy { it.deleteMarker }.forEach { (version, _) ->
+            currentCoroutineContext().ensureActive()
+            execute(config, credentials, "DELETE", key, mapOf("versionId" to version)).use(::requireSuccess)
+        }
+        check(listMediaVersions(config, credentials, key).isEmpty() && headObject(config, credentials, key) == null) {
+            "A bucket copy still exists. Reopen the item and try again."
         }
     }
 

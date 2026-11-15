@@ -29,8 +29,14 @@ interface BackupItemDao {
     @Query("SELECT * FROM backup_items WHERE (status = 'PENDING' OR (status = 'FAILED' AND lastErrorRetryable = 1)) AND ((mediaType = 'PHOTO' AND :includePhotos = 1) OR (mediaType = 'VIDEO' AND :includeVideos = 1)) ORDER BY dateAddedEpochSec, id")
     suspend fun queuedForUpload(includePhotos: Boolean, includeVideos: Boolean): List<BackupItemEntity>
 
-    @Query("SELECT * FROM backup_items WHERE status = 'UPLOADED' AND remoteKey IS NOT NULL ORDER BY remoteKey")
+    @Query("SELECT * FROM backup_items WHERE status IN ('UPLOADED', 'MISSING_LOCAL') AND remoteKey IS NOT NULL ORDER BY remoteKey")
     suspend fun uploaded(): List<BackupItemEntity>
+
+    @Query("SELECT * FROM backup_items WHERE remoteKey IS NOT NULL AND status IN ('UPLOADED', 'MISSING_LOCAL') ORDER BY uploadedAtEpochMs DESC, id DESC")
+    fun observeBackedUpMedia(): Flow<List<BackupItemEntity>>
+
+    @Query("DELETE FROM backup_items WHERE id = :id AND remoteKey = :remoteKey")
+    suspend fun removeBackup(id: Long, remoteKey: String)
 
     @Query("UPDATE backup_items SET status = 'UPLOADING', updatedAtEpochMs = :now WHERE id = :id AND (status = 'PENDING' OR (status = 'FAILED' AND lastErrorRetryable = 1))")
     suspend fun claimForUpload(id: Long, now: Long): Int

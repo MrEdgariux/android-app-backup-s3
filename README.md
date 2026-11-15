@@ -21,7 +21,7 @@ Debug APK output: `app/build/outputs/apk/debug/app-debug.apk`.
 ## Backblaze B2 setup
 
 1. Create a dedicated private B2 bucket for this app.
-2. Create a dedicated application key restricted to that bucket. Grant only list, read, write, and delete capabilities needed by the app. Delete permission is used only to prune old recovery-index history; media objects are never automatically deleted.
+2. Create a dedicated application key restricted to that bucket. Grant list, read, write, and delete capabilities. Gallery's permanent deletion needs permission to list and delete object versions. Media objects are never automatically deleted.
 3. In the app, enter:
    - endpoint: `https://s3.<region>.backblazeb2.com`
    - region: the B2 region, such as `us-west-004`
@@ -60,7 +60,8 @@ If every portable index is missing or unusable, choose **Rebuild index from buck
 
 - Media is encrypted in transit with HTTPS; use HTTPS endpoints in production.
 - Media is stored according to the bucket provider's server-side protection. Client-side media encryption is not implemented in v1.
-- The app is backup-only: no two-way sync, cloud gallery, or automatic remote-media deletion.
+- Gallery uses the backup index to display photos and videos. Import an existing recovery index from Restore to browse backups from another installation. Gallery uses a readable local original first. It downloads cloud-only photos for previews and downloads cloud-only videos when opened.
+- Use the viewer menu to restore a file to your phone or permanently delete both copies after confirmation. Older recovery indexes may still contain metadata for deleted objects. Bucket retention or object locks can prevent permanent deletion.
 - Cross-device full-content deduplication is not provided.
 - Android background scheduling is inexact and controlled by the operating system.
 - Emergency rebuild quality depends on object metadata created by this app; foreign objects outside `media/` are ignored.
