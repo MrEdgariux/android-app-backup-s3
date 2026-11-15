@@ -7,10 +7,14 @@ import javax.inject.Inject
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import lt.mredgariux.mediatos3.backup.DeviceNamespace
 import lt.mredgariux.mediatos3.backup.RestoreManager
 import lt.mredgariux.mediatos3.backup.RemoteIndexRebuilder
+import lt.mredgariux.mediatos3.domain.model.StorageConfig
+import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
 
 data class RestoreUiState(
     val devices: List<DeviceNamespace> = emptyList(),
@@ -21,14 +25,21 @@ data class RestoreUiState(
 @HiltViewModel
 class RestoreViewModel @Inject constructor(
     private val restoreManager: RestoreManager,
-    private val rebuilder: RemoteIndexRebuilder
+    private val rebuilder: RemoteIndexRebuilder,
+    private val settingsRepository: SettingsRepository
 ) : ViewModel() {
     private val mutableState = MutableStateFlow(RestoreUiState())
     val state: StateFlow<RestoreUiState> = mutableState.asStateFlow()
+    val storage = settingsRepository.settings.map { it.storage }.distinctUntilChanged()
+    private var attemptedStorage: StorageConfig? = null
 
-    fun discover() = viewModelScope.launch {
-        mutableState.value = mutableState.value.copy(busy = true, message = null)
-        runCatching { restoreManager.discoverDevices() }
+    fun discover(forceRefresh: Boolean = false) = viewModelScope.launch {
+        val currentStorage = settingsRepository.current().storage
+        if (mutableState.value.busy || (!forceRefresh && attemptedStorage == currentStorage)) return@launch
+        val previous = if (attemptedStorage == currentStorage) mutableState.value else RestoreUiState()
+        attemptedStorage = currentStorage
+        mutableState.value = previous.copy(busy = true, message = null)
+        runCatching { restoreManager.discoverDevices(forceRefresh) }
             .onSuccess { devices -> mutableState.value = RestoreUiState(devices, false, if (devices.isEmpty()) "No recovery indexes found" else null) }
             .onFailure { error -> mutableState.value = mutableState.value.copy(busy = false, message = error.message ?: "Unable to discover recovery indexes") }
     }

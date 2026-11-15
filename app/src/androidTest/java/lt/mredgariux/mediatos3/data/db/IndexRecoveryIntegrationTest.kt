@@ -101,6 +101,32 @@ class IndexRecoveryIntegrationTest {
         assertEquals(0, dao.count())
     }
 
+    @Test fun emptyDiscoveryIsCachedUntilRefreshOrBucketChange() = runTest {
+        val storage = MemoryObjectStorage()
+        val settings = RecoverySettingsRepository(BackupSettings(
+            storage = StorageConfig("https://example.test", "region", "first"),
+            deviceId = "new-install", deviceFriendlyName = "New Phone"
+        ))
+        val manager = RestoreManager(
+            storage, settings, credentials, IndexImporter(database, dao),
+            BackupScanner(RecoveryMediaRepository(emptyList()), dao)
+        )
+
+        assertTrue(manager.discoverDevices().isEmpty())
+        assertTrue(manager.discoverDevices().isEmpty())
+        assertEquals(1, storage.listPrefixes.size)
+
+        storage.put("app-metadata/devices/prior/latest.json.gz", byteArrayOf(), emptyMap())
+        assertEquals("prior", manager.discoverDevices(forceRefresh = true).single().deviceId)
+        assertEquals("prior", manager.discoverDevices().single().deviceId)
+        assertEquals(2, storage.listPrefixes.size)
+
+        val current = settings.current()
+        settings.save(current.copy(storage = current.storage.copy(bucket = "second")))
+        manager.discoverDevices()
+        assertEquals(3, storage.listPrefixes.size)
+    }
+
     @Test fun rebuildWithoutMetadataSnapshotsPaginatesMediaPrefixAndPublishesFreshIndex() = runTest {
         val storage = MemoryObjectStorage(pageSize = 1).apply {
             putObject("media/photos/2026/09/a.jpg", 120, "image/jpeg", mapOf(

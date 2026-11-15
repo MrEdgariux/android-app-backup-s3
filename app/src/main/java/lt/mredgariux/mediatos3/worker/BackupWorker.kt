@@ -17,8 +17,7 @@ class BackupWorker @AssistedInject constructor(
     private val coordinator: BackupCoordinator
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result = try {
-        setProgress(workDataOf(KEY_STATUS to "Scanning media"))
-        val run = coordinator.runManual()
+        val run = coordinator.runManual(reuseRecentScan = inputData.getBoolean(KEY_REUSE_RECENT_SCAN, false))
         val output = workDataOf(
             KEY_STATUS to if (run.failed == 0) "Backup complete" else "Backup completed with ${run.failed} failure(s)",
             KEY_SCANNED to run.scanned,
@@ -40,6 +39,7 @@ class BackupWorker @AssistedInject constructor(
 
     companion object {
         const val KEY_STATUS = "status"
+        const val KEY_REUSE_RECENT_SCAN = "reuse_recent_scan"
         const val KEY_SCANNED = "scanned"
         const val KEY_ATTEMPTED = "attempted"
         const val KEY_UPLOADED = "uploaded"

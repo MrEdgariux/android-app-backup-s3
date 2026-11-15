@@ -89,6 +89,22 @@ class BackupDatabaseIntegrationTest {
         assertEquals(2, snapshots.calls)
     }
 
+    @Test fun manualBackupReusesRecentScanAndFreshScanFindsNewMedia() = runTest {
+        val repository = FakeMediaRepository(mutableListOf(media(1)))
+        val scanner = BackupScanner(repository, dao)
+        val coordinator = BackupCoordinator(scanner, dao, FakeUploader(), FakeSettingsRepository(), FakeSnapshotPublisher())
+
+        scanner.scan()
+        repository.items += media(3)
+        assertEquals(1, coordinator.runManual().succeeded)
+        assertEquals(1, repository.scanCount)
+        assertNull(dao.findByMediaStoreKey("PHOTO:3"))
+
+        assertEquals(1, coordinator.runManual(reuseRecentScan = false).succeeded)
+        assertEquals(2, repository.scanCount)
+        assertEquals(BackupStatus.UPLOADED, dao.findByMediaStoreKey("PHOTO:3")?.status)
+    }
+
     private fun media(id: Long) = MediaItem(
         id, "content://media/$id", "photo-$id.jpg", "image/jpeg", MediaType.PHOTO,
         100 + id, 10 + id, 20 + id, 30 + id, "DCIM/"
@@ -96,8 +112,14 @@ class BackupDatabaseIntegrationTest {
 }
 
 private class FakeMediaRepository(val items: MutableList<MediaItem>) : MediaRepository {
-    override suspend fun discoverMedia(includePhotos: Boolean, includeVideos: Boolean) = items.filter {
-        (it.mediaType == MediaType.PHOTO && includePhotos) || (it.mediaType == MediaType.VIDEO && includeVideos)
+    var scanCount = 0
+        private set
+
+    override suspend fun discoverMedia(includePhotos: Boolean, includeVideos: Boolean): List<MediaItem> {
+        scanCount++
+        return items.filter {
+            (it.mediaType == MediaType.PHOTO && includePhotos) || (it.mediaType == MediaType.VIDEO && includeVideos)
+        }
     }
 }
 

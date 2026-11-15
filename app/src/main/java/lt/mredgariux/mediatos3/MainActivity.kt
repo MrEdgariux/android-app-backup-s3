@@ -19,6 +19,7 @@ import androidx.navigation.compose.*
 import dagger.hilt.android.AndroidEntryPoint
 import lt.mredgariux.mediatos3.ui.home.HomeScreen
 import lt.mredgariux.mediatos3.ui.restore.RestoreScreen
+import lt.mredgariux.mediatos3.ui.restore.RestoreViewModel
 import lt.mredgariux.mediatos3.ui.settings.SettingsScreen
 import lt.mredgariux.mediatos3.ui.theme.MediaToS3Theme
 import lt.mredgariux.mediatos3.ui.AppRootViewModel
@@ -45,7 +46,7 @@ private fun AppRoot(viewModel: AppRootViewModel = hiltViewModel()) {
 private data class Destination(val route: String, val label: String, val icon: androidx.compose.ui.graphics.vector.ImageVector)
 
 @Composable
-fun AppNavigation() {
+fun AppNavigation(restoreViewModel: RestoreViewModel = hiltViewModel()) {
     val navController = rememberNavController()
     val destinations = listOf(Destination("home", "Home", Icons.Outlined.Home), Destination("settings", "Settings", Icons.Outlined.Settings), Destination("restore", "Restore", Icons.Outlined.CloudDownload))
     val entry by navController.currentBackStackEntryAsState(); val current = entry?.destination?.route
@@ -55,7 +56,7 @@ fun AppNavigation() {
         NavHost(navController, startDestination = "home", modifier = Modifier.padding(padding)) {
             composable("home") { HomeScreen() }
             composable("settings") { SettingsScreen(onOpenRestore = { navController.navigate("restore") }) }
-            composable("restore") { RestoreScreen() }
+            composable("restore") { RestoreScreen(restoreViewModel) }
         }
     }
 }

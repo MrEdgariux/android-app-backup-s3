@@ -4,6 +4,8 @@ import java.net.URLDecoder
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import lt.mredgariux.mediatos3.domain.model.*
 import lt.mredgariux.mediatos3.domain.repository.ObjectStorageClient
 import lt.mredgariux.mediatos3.domain.repository.SettingsRepository
@@ -31,11 +33,23 @@ class RestoreManager @Inject constructor(
     private val importer: IndexImporter,
     private val scanner: BackupScanner
 ) {
-    suspend fun discoverDevices(): List<DeviceNamespace> {
+    private val discoveryMutex = Mutex()
+    private var cachedDiscovery: Pair<StorageConfig, List<DeviceNamespace>>? = null
+
+    suspend fun discoverDevices(forceRefresh: Boolean = false): List<DeviceNamespace> = discoveryMutex.withLock {
         val settings = settingsRepository.current()
+        if (!forceRefresh) {
+            cachedDiscovery?.takeIf { it.first == settings.storage }?.let { return@withLock it.second }
+        }
+        val devices = listDeviceNamespaces(settings.storage)
+        cachedDiscovery = settings.storage to devices
+        devices
+    }
+
+    private suspend fun listDeviceNamespaces(config: StorageConfig): List<DeviceNamespace> {
         val credentials = credentialStore.load()
         val prefix = "app-metadata/devices/"
-        val grouped = listAll(settings.storage, credentials, prefix)
+        val grouped = listAll(config, credentials, prefix)
             .mapNotNull { remote ->
                 val relative = remote.key.removePrefix(prefix)
                 val deviceId = relative.substringBefore('/').takeIf { it.isNotBlank() && relative.contains('/') }
@@ -47,7 +61,7 @@ class RestoreManager @Inject constructor(
             val latestKey = "$prefix$deviceId/latest.json.gz"
             val descriptorKey = objects.firstOrNull { it.key == latestKey }?.key
                 ?: objects.filter { it.key.contains("/history/") }.maxByOrNull { it.key }?.key
-            val head = descriptorKey?.let { runCatching { storage.headObject(settings.storage, credentials, it) }.getOrNull() }
+            val head = descriptorKey?.let { runCatching { storage.headObject(config, credentials, it) }.getOrNull() }
             val friendly = head?.metadata?.get("device-name")?.let {
                 runCatching { URLDecoder.decode(it, Charsets.UTF_8.name()) }.getOrNull()
             }.orEmpty().ifBlank { deviceId }

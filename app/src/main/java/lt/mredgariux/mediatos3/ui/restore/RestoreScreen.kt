@@ -13,11 +13,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 @Composable
 fun RestoreScreen(viewModel: RestoreViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
-    LaunchedEffect(Unit) { viewModel.discover() }
+    val storage by viewModel.storage.collectAsStateWithLifecycle(initialValue = null)
+    LaunchedEffect(storage, state.busy) {
+        if (storage != null && !state.busy) viewModel.discover()
+    }
     Column(Modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text("Restore backup index", style = MaterialTheme.typography.headlineMedium)
         Text("Choose a device namespace. The newest valid snapshot is used; corrupt snapshots automatically fall back to older history.")
-        OutlinedButton(onClick = viewModel::discover, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh recovery indexes") }
+        OutlinedButton(onClick = { viewModel.discover(forceRefresh = true) }, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Refresh recovery indexes") }
         OutlinedButton(onClick = viewModel::rebuild, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) { Text("Rebuild index from bucket") }
         Text("Slower emergency fallback: lists only the app-owned media/ prefix when recovery snapshots are missing or unusable.", style = MaterialTheme.typography.bodySmall)
         if (state.busy) LinearProgressIndicator(Modifier.fillMaxWidth())

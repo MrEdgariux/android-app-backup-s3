@@ -43,11 +43,11 @@ class BackupCoordinator @Inject constructor(
     private val mutableProgress = MutableStateFlow(BackupProgress())
     val progress: StateFlow<BackupProgress> = mutableProgress.asStateFlow()
 
-    suspend fun runManual(): BackupRunResult = mutex.withLock {
-        mutableProgress.value = BackupProgress(true, "Scanning media")
+    suspend fun runManual(reuseRecentScan: Boolean = true): BackupRunResult = mutex.withLock {
+        mutableProgress.value = BackupProgress(true, "Preparing backup")
         dao.resetInterruptedUploads(System.currentTimeMillis())
         val settings = settingsRepository.current()
-        val scanned = scanner.scan()
+        val scanned = scanner.scan(reuseRecent = reuseRecentScan)
         val queue = dao.queuedForUpload(settings.backupPhotos, settings.backupVideos)
         var succeeded = 0
         var failed = 0
